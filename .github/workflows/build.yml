@@ -15,13 +15,22 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
+      - name: Install build dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          brew install ldid
+
       - name: Install Theos and iOS SDK
-        uses: Randomblock1/theos-action@v1
-        with:
-          theos-dir: theos
-          theos-src: https://github.com/theos/theos
-          theos-sdks: https://github.com/theos/sdks
-          theos-sdks-branch: master
+        shell: bash
+        run: |
+          set -euo pipefail
+          export THEOS="$GITHUB_WORKSPACE/theos"
+          git clone --depth=1 --recursive https://github.com/theos/theos.git "$THEOS"
+          mkdir -p "$THEOS/sdks"
+          git clone --depth=1 https://github.com/theos/sdks.git "$THEOS/sdks"
+          test -d "$THEOS/makefiles"
+          find "$THEOS/sdks" -maxdepth 1 -type d -name '*.sdk' -print -quit | grep -q .
 
       - name: Fetch upstream fishhook implementation
         shell: bash
@@ -40,14 +49,18 @@ jobs:
         run: |
           set -euo pipefail
           export THEOS="$GITHUB_WORKSPACE/theos"
-          make clean
+          make clean || true
           make
           mkdir -p dist
           DYLIB="$(find .theos -type f -name 'iFixRuntimeLogger.dylib' -print -quit)"
-          test -n "$DYLIB"
+          if [ -z "$DYLIB" ]; then
+            echo 'Could not find iFixRuntimeLogger.dylib after make.'
+            find .theos -maxdepth 6 -type f | head -100
+            exit 1
+          fi
           cp "$DYLIB" dist/iFixRuntimeLogger.dylib
           file dist/iFixRuntimeLogger.dylib
-          xcrun --sdk iphoneos lipo -info dist/iFixRuntimeLogger.dylib || true
+          xcrun --sdk iphoneos lipo -info dist/iFixRuntimeLogger.dylib
 
       - name: Upload dylib artifact
         uses: actions/upload-artifact@v4
