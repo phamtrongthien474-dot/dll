@@ -1,32 +1,22 @@
-# iFixRuntimeLogger (diagnostic source)
+# iFixRuntimeLogger
 
-This project builds an arm64 iOS diagnostic tweak with Theos. It logs selected file paths containing `HeroSkin` or `.bytes`, plus basic `open`/`read`/`fopen`/`fread` activity. It does **not** dump file contents, decryption buffers, authentication keys, tokens, or network responses.
+Diagnostic iOS tweak source for recording file-open/read metadata for paths containing `HeroSkin` or `.bytes`.
 
-## Build from Windows using GitHub Actions
+## Log destination
 
-1. Upload the contents of this folder to the root of your GitHub repository. Make sure the hidden `.github/workflows/build.yml` file is included.
-2. Open the repository's **Actions** tab.
-3. Select **Build iOS diagnostic dylib** and choose **Run workflow** (or push a commit to `main`).
-4. When the run succeeds, open the run summary and download the artifact named `iFixRuntimeLogger-arm64-dylib`.
+The injected process writes to its own app sandbox:
 
-The workflow installs Theos and the iOS SDK directly into separate directories. It does not use the third-party Theos setup action that previously failed while moving the SDK directory.
+`Documents/iFixRuntimeLogger.log`
+
+The absolute path is resolved at runtime using `NSHomeDirectory()`. The logger records file paths, file descriptors, flags, and read sizes only. It does not dump file contents, decrypted buffers, authentication keys, tokens, or network payloads.
+
+## Build
+
+The GitHub Actions workflow builds an arm64 iOS dylib on a macOS runner and uploads it as an artifact. A successful workflow run is required before an artifact exists.
 
 ## Important limitations
 
-- A successful compile only confirms that the dylib was built; it does not confirm compatibility with a specific game build, successful injection, or operation on-device.
-- This logger only observes calls routed through the imported functions it hooks. Direct syscalls, memory-mapped I/O, custom readers, or statically linked routines may not appear.
-- A dylib placed in an IPA does not load automatically. Loading requires a compatible, authorized injection and signing workflow.
-- This project is for file-I/O diagnostics only, not for extracting iFix authentication secrets or bypassing game protections.
-
-## Local build
-
-On macOS with Xcode command-line tools and Homebrew:
-
-```sh
-brew install ldid
-export THEOS="$HOME/theos"
-git clone --recursive https://github.com/theos/theos.git "$THEOS"
-mkdir -p "$THEOS/sdks"
-git clone https://github.com/theos/sdks.git "$THEOS/sdks"
-make
-```
+- The logger only observes calls routed through the hooked imported `open`, `read`, `fopen`, `fread`, and `close` symbols.
+- Direct syscalls, memory-mapped I/O, custom readers, or statically linked I/O may not be visible.
+- The log is in the target app's private sandbox. It is not automatically visible in the iOS Files app. Access depends on the app's file-sharing configuration or an authorized device file-access method.
+- This source has not been compiled or tested on a physical iPhone in this environment.
