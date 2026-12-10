@@ -1,25 +1,32 @@
-# iFixRuntimeLogger — iOS diagnostic build
+# iFixRuntimeLogger (diagnostic source)
 
-This repository contains a limited diagnostic tweak scaffold. It logs matching `HeroSkin` / `.bytes` file paths and basic read-size metadata. It does **not** dump file contents, decrypted buffers, authentication keys, tokens, or network responses.
+This project builds an arm64 iOS diagnostic tweak with Theos. It logs selected file paths containing `HeroSkin` or `.bytes`, plus basic `open`/`read`/`fopen`/`fread` activity. It does **not** dump file contents, decryption buffers, authentication keys, tokens, or network responses.
 
 ## Build from Windows using GitHub Actions
 
-1. Upload the project files to the root of your GitHub repository. Keep the `.github/workflows/build.yml` folder; GitHub must see the workflow at that exact path.
+1. Upload the contents of this folder to the root of your GitHub repository. Make sure the hidden `.github/workflows/build.yml` file is included.
 2. Open the repository's **Actions** tab.
-3. Select **Build iOS diagnostic dylib**.
-4. Click **Run workflow** and confirm **Run workflow**.
-5. Wait for the run to finish with a green check.
-6. Open the completed run, scroll to **Artifacts**, and download `iFixRuntimeLogger-arm64-dylib`.
+3. Select **Build iOS diagnostic dylib** and choose **Run workflow** (or push a commit to `main`).
+4. When the run succeeds, open the run summary and download the artifact named `iFixRuntimeLogger-arm64-dylib`.
 
-A push to the `main` branch also starts a build automatically.
-
-## Build details
-
-The workflow uses a macOS GitHub-hosted runner and Theos to compile an arm64 iOS tweak. It downloads the upstream Facebook fishhook source during the workflow run, so the repository's local `fishhook.c` and `fishhook.h` are replaced in the runner only. The workflow artifact is the compiled dylib; this repository itself does not contain a prebuilt binary.
+The workflow installs Theos and the iOS SDK directly into separate directories. It does not use the third-party Theos setup action that previously failed while moving the SDK directory.
 
 ## Important limitations
 
-- A successful compile does not prove that the tweak loads in a particular app or works with ESign. Runtime injection, signing, and compatibility must be tested separately.
-- This is an arm64 diagnostic build, not a universal binary.
-- The hooks only observe calls that pass through the imported `open`, `read`, `fopen`, and `fread` symbols. Memory-mapped I/O, direct syscalls, and custom readers may not appear.
-- The logger is not designed to recover or expose iFix authentication secrets.
+- A successful compile only confirms that the dylib was built; it does not confirm compatibility with a specific game build, successful injection, or operation on-device.
+- This logger only observes calls routed through the imported functions it hooks. Direct syscalls, memory-mapped I/O, custom readers, or statically linked routines may not appear.
+- A dylib placed in an IPA does not load automatically. Loading requires a compatible, authorized injection and signing workflow.
+- This project is for file-I/O diagnostics only, not for extracting iFix authentication secrets or bypassing game protections.
+
+## Local build
+
+On macOS with Xcode command-line tools and Homebrew:
+
+```sh
+brew install ldid
+export THEOS="$HOME/theos"
+git clone --recursive https://github.com/theos/theos.git "$THEOS"
+mkdir -p "$THEOS/sdks"
+git clone https://github.com/theos/sdks.git "$THEOS/sdks"
+make
+```
