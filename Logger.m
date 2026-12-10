@@ -4,6 +4,7 @@
 #import <unistd.h>
 #import <stdio.h>
 #import <string.h>
+#import <stdarg.h>
 #import "fishhook.h"
 
 static int (*orig_open)(const char *, int, ...);
