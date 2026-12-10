@@ -1,3 +1,4 @@
+
 name: Build iOS diagnostic dylib
 
 on:
@@ -11,6 +12,7 @@ permissions:
 jobs:
   build:
     runs-on: macos-latest
+
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -26,22 +28,33 @@ jobs:
         run: |
           set -euo pipefail
           export THEOS="$GITHUB_WORKSPACE/theos"
-          git clone --depth=1 --recursive https://github.com/theos/theos.git "$THEOS"
-          mkdir -p "$THEOS/sdks"
-          git clone --depth=1 https://github.com/theos/sdks.git "$THEOS/sdks"
+
+          git clone --depth=1 --recursive \
+            https://github.com/theos/theos.git "$THEOS"
+
+          rm -rf "$THEOS/sdks"
+
+          git clone --depth=1 \
+            https://github.com/theos/sdks.git "$THEOS/sdks"
+
           test -d "$THEOS/makefiles"
-          find "$THEOS/sdks" -maxdepth 1 -type d -name '*.sdk' -print -quit | grep -q .
+
+          find "$THEOS/sdks" -maxdepth 1 \
+            -type d -name '*.sdk' -print -quit | grep -q .
 
       - name: Fetch upstream fishhook implementation
         shell: bash
         run: |
           set -euo pipefail
+
           curl --fail --location --silent --show-error \
             https://raw.githubusercontent.com/facebook/fishhook/main/fishhook.c \
             --output fishhook.c
+
           curl --fail --location --silent --show-error \
             https://raw.githubusercontent.com/facebook/fishhook/main/fishhook.h \
             --output fishhook.h
+
           grep -q 'rebind_symbols' fishhook.c
 
       - name: Compile arm64 dylib
@@ -49,16 +62,23 @@ jobs:
         run: |
           set -euo pipefail
           export THEOS="$GITHUB_WORKSPACE/theos"
+
           make clean || true
           make
+
           mkdir -p dist
-          DYLIB="$(find .theos -type f -name 'iFixRuntimeLogger.dylib' -print -quit)"
+
+          DYLIB="$(find .theos -type f \
+            -name 'iFixRuntimeLogger.dylib' -print -quit)"
+
           if [ -z "$DYLIB" ]; then
             echo 'Could not find iFixRuntimeLogger.dylib after make.'
             find .theos -maxdepth 6 -type f | head -100
             exit 1
           fi
+
           cp "$DYLIB" dist/iFixRuntimeLogger.dylib
+
           file dist/iFixRuntimeLogger.dylib
           xcrun --sdk iphoneos lipo -info dist/iFixRuntimeLogger.dylib
 
